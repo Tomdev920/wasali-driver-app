@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="wasali-build" content="wz-app-driver-2026-12-23-1">
+<meta name="wasali-build" content="wz-app-driver-2026-12-23-2">
 <meta name="theme-color" content="#FB6410">
 <title>وصلي — تطبيق المندوب · طلباتي</title>
 <style>
@@ -533,6 +533,8 @@ body{padding-bottom:0}
       <div>
         <h2 class="dcol__h">طلبات واردة <span class="dbadge" id="incCount">٢</span></h2>
         <div id="incoming"></div>
+        <h2 class="dcol__h" style="margin-top:16px">خلصتها</h2>
+        <div id="doneList"></div>
       </div>
     </div>
 
@@ -703,7 +705,7 @@ window.WZ = (function(){
     var done = all().filter(function(o){ return o.driverStage === 'delivered'; }).length;
     txt('#stDone', ar(12 + done));
   }
-  function paintAll(){ paintIncoming(); paintCurrent(); paintStats(); }
+  function paintAll(){ paintIncoming(); paintCurrent(); paintStats(); if (typeof paintDone === 'function') paintDone(); }
 
   var pb = $('#picked');
   if (pb) pb.addEventListener('click', function(){
@@ -718,7 +720,24 @@ window.WZ = (function(){
     toast('تم التسليم، شكرًا تعبك'); paintAll();
   });
 
-  paintAll();
+  function paintDone(){
+    var box = $('#doneList'); if (!box) return;
+    var rows = all().filter(function(o){ return o.driverStage === 'delivered'; });
+    if (!rows.length) { box.innerHTML = '<p class="dempty">لسه مفيش طلبات مخلصة النهاردة</p>'; return; }
+    box.innerHTML = rows.map(function(o){
+      return '<div class="icard" data-go="track.html?id=' + encodeURIComponent(o.id) + '" role="link" tabindex="0" style="cursor:pointer">' +
+        '<div class="icard__top"><span class="icard__t icard__t--' + (o.type || 'deliver') + '">' + (TYPE[o.type] || 'توصيل') + '</span>' +
+        '<span class="icard__w">تم التسليم ✓</span></div>' +
+        '<p class="irow"><b>' + (o.title || 'طلب') + '</b></p>' +
+        '<p class="icard__d">' + (o.price ? ar(o.price) + ' ج.م' : '') + ' • ' + (o.when || 'النهاردة') + '</p>' +
+      '</div>';
+    }).join('');
+    [].forEach.call(box.querySelectorAll('[data-go]'), function(el){
+      el.addEventListener('click', function(){ location.href = el.getAttribute('data-go'); });
+    });
+  }
+
+  paintAll(); paintDone();
 
   [].forEach.call(document.querySelectorAll('[data-note]'), function(el){
     el.addEventListener('click', function(e){ e.preventDefault(); toast(el.getAttribute('data-note')); });
