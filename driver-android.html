@@ -374,6 +374,13 @@ img,svg{max-width:100%}
 .cact__shop{background:#FFF0E7;color:#C2410C;border:1px solid #F8CDB4}
 .cact__map{background:#fff;border:1.5px solid #EEDFD6;color:var(--navy)}
 .cact__pick{background:var(--grad);color:#fff;box-shadow:0 14px 26px -18px rgba(244,82,12,.95)}
+.dcol__hrow{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.dcol__tg{border:1px solid #F1E4DC;background:#fff;border-radius:999px;padding:5px 12px;font-family:inherit;font-size:11.5px;font-weight:800;color:var(--navy);cursor:pointer}
+#current.is-collapsed .dcard__map,#current.is-collapsed .cact__call,#current.is-collapsed .cact__shop,#current.is-collapsed .cact__map,
+#current.is-collapsed #stPrep,#current.is-collapsed #stWay,#current.is-collapsed #stArr,#current.is-collapsed #stDone,
+#current.is-collapsed .dshare,#current.is-collapsed .caddr,#current.is-collapsed .csum{display:none!important}
+#current.is-collapsed .ccard{padding:10px 12px}
+#current.is-collapsed .ccard__top{margin-bottom:4px}
 .cact__cash{grid-column:1/-1;height:42px;border-radius:12px;background:#FFF4E0;color:#8A5A00;font-size:12.5px;font-weight:800;border:1.5px solid #F0D9A8}
 .cact__done{background:#fff;border:1.5px solid #F8C6AE;color:var(--orange)}
 .dshare{display:flex;align-items:center;gap:8px;margin-top:12px;padding-top:12px;border-top:1px solid #F5EBE4;flex-wrap:wrap}
@@ -494,7 +501,8 @@ img,svg{max-width:100%}
 
     <div class="dgrid">
       <div id="current">
-        <h2 class="dcol__h">الطلب الحالي</h2>
+        <div class="dcol__hrow"><h2 class="dcol__h">الطلب الحالي</h2>
+          <button class="dcol__tg" type="button" id="curToggle" aria-expanded="true">تصغير</button></div>
         <section class="cur">
           <div class="cur__top">
             <span class="cur__chip" id="curChip">شراء من محل</span>
@@ -1136,6 +1144,33 @@ window.WZDB = (function(){
                    on_the_way: 'في الطريق — العميل شايف إنك جاي',
                    arrived: 'وصل — العميل شايف إنك عند الباب',
                    delivered: 'تم التسليم، شكرًا تعبك' };
+  // collapse the tall current card; the next step stays reachable while collapsed
+  var tg = document.getElementById('curToggle'), curBox = document.getElementById('current');
+  function applyCollapse(on){
+    if (!curBox) return;
+    curBox.classList.toggle('is-collapsed', !!on);
+    if (tg) { tg.textContent = on ? 'تكبير' : 'تصغير'; tg.setAttribute('aria-expanded', on ? 'false' : 'true'); }
+    var nx = document.getElementById('stNextCollapsed');
+    if (on && !nx && curBox.querySelector('.ccard')) {
+      nx = document.createElement('button');
+      nx.id = 'stNextCollapsed'; nx.type = 'button'; nx.className = 'cact__pick';
+      nx.style.marginTop = '8px';
+      nx.addEventListener('click', function(){ var b = document.querySelector('#current .cact__pick:not([hidden])'); if (b) b.click(); });
+      curBox.querySelector('.ccard').appendChild(nx);
+    }
+    if (!on && nx) nx.remove();
+    if (on && nx) {
+      var b2 = document.querySelector('#current .cact__pick:not([hidden])');
+      nx.textContent = b2 ? ('الخطوة الجاية: ' + (b2.textContent || '').trim()) : 'مفيش خطوة جاية';
+      nx.hidden = !b2;
+    }
+  }
+  try { applyCollapse(localStorage.getItem('wz_cur_collapsed') === '1'); } catch(e) {}
+  if (tg) tg.addEventListener('click', function(){
+    var on = !(curBox && curBox.classList.contains('is-collapsed'));
+    applyCollapse(on);
+    try { localStorage.setItem('wz_cur_collapsed', on ? '1' : '0'); } catch(e) {}
+  });
   var cashBtn = document.getElementById('stCash');
   if (cashBtn) cashBtn.addEventListener('click', function(){
     var o = current(); if (!o) return;
