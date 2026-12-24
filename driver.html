@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="wasali-build" content="wz-app-driver-2026-12-23-9">
+<meta name="wasali-build" content="wz-app-driver-2026-12-23-10">
 <meta name="theme-color" content="#FB6410">
 <title>وصلي — تطبيق المندوب · طلباتي</title>
 <style>
@@ -407,25 +407,6 @@ h1,h2,h3,p{margin:0}
   .cur__cols{grid-template-columns:1fr 1fr}
 }
 
-html,body{height:100%}
-body{background:radial-gradient(900px 520px at 50% -8%, #FFEDE2 0%, rgba(255,237,226,0) 70%), linear-gradient(180deg,#FBF7F4 0%,#F3EDE9 100%); display:flex; flex-direction:column; align-items:center; padding:26px 16px 34px; min-height:100%}
-.stage{transform-origin:top center}
-.device{width:414px; padding:12px; border-radius:56px; background:linear-gradient(158deg,#2A2C48 0%,#12111F 55%,#2B2D4A 100%); box-shadow:0 34px 80px rgba(38,24,18,.30),0 0 0 1px rgba(255,255,255,.06) inset; position:relative}
-.screen{width:390px; height:878px; border-radius:44px; overflow:hidden; background:#fff; position:relative}
-.sbar{height:34px; display:flex; align-items:center; justify-content:space-between; padding:0 22px; background:#fff; color:#12113A; font-size:12px; font-weight:800}
-.sbar__ic{display:flex; align-items:center; gap:5px; color:#12113A}
-.sbar__ic svg{height:11px; width:auto; display:block}
-.app{width:390px; height:844px; overflow-y:auto; overflow-x:hidden; background:#fff; -webkit-overflow-scrolling:touch}
-.app::-webkit-scrollbar{width:0;height:0}
-.cap{margin-top:18px; text-align:center; font-size:13px; font-weight:700; color:#9A8C84}
-.cap b{color:var(--orange); font-weight:800}
-.tabbar{position:absolute;inset-inline:0;bottom:0;z-index:70;box-shadow:0 -8px 22px rgba(20,15,40,.06)}
-.app{padding-bottom:66px}
-body{padding-bottom:0}
-.toast{position:absolute;bottom:calc(74px + env(safe-area-inset-bottom, 0px))}
-@media (max-width:470px){ body{padding:16px 10px 22px} .stage{zoom:.82} }
-@media (max-width:390px){ .stage{zoom:.74} }
-
 @media (max-width:719px){
   html,body{height:auto!important;min-height:0!important}
   body{display:block!important;padding:0!important;background:#fff!important;overflow-x:hidden}
@@ -443,19 +424,6 @@ body{padding-bottom:0}
 </head>
 <body>
 
-<div class="stage">
-  <div class="device">
-    <div class="screen">
-
-      <div class="sbar">
-        <span>9:41</span>
-        <span class="sbar__ic">
-          <svg viewBox="0 0 20 12" fill="currentColor" aria-hidden="true"><rect x="0" y="8" width="3" height="4" rx="1"/><rect x="4.5" y="6" width="3" height="6" rx="1"/><rect x="9" y="3.5" width="3" height="8.5" rx="1"/><rect x="13.5" y="1" width="3" height="11" rx="1"/></svg>
-          <svg viewBox="0 0 16 12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="M1 4.2a10 10 0 0 1 14 0"/><path d="M3.6 7a6.4 6.4 0 0 1 8.8 0"/><circle cx="8" cy="10" r="1.1" fill="currentColor" stroke="none"/></svg>
-          <svg viewBox="0 0 24 12" aria-hidden="true"><rect x="0.6" y="1" width="19" height="10" rx="3" fill="none" stroke="currentColor" stroke-width="1.2"/><rect x="2.4" y="2.8" width="14" height="6.4" rx="1.6" fill="currentColor"/><rect x="21" y="4" width="2" height="4" rx="1" fill="currentColor"/></svg>
-        </span>
-      </div>
-      <div class="app">
 <header class="topbar">
   <div class="wrap topbar__in">
     
@@ -753,6 +721,22 @@ window.WZDB = (function(){
     var c = sb || await ready; if (!c) return null;
     try { var r = await c.from('payment_settings').select('*').maybeSingle(); return (r && r.data) || null; } catch(e){ return null; }
   }
+  // receipts live in a private bucket: the path starts with the order uuid, that is what the policies check
+  async function uploadReceipt(orderId, file){
+    var c = sb || await ready; if (!c) { lastErr = 'مفيش اتصال'; return null; }
+    var safe = String(file.name || 'receipt').replace(/[^\w.\-]+/g, '_');
+    var key = orderId + '/' + Date.now() + '-' + safe;
+    var r = await c.storage.from('receipts').upload(key, file, { upsert: true, contentType: file.type || 'image/png' });
+    if (r.error) { lastErr = r.error.message || 'upload failed'; return null; }
+    return key;
+  }
+  async function receiptUrl(key){
+    var c = sb || await ready; if (!c) return null;
+    if (!key) return null;
+    var r = await c.storage.from('receipts').createSignedUrl(key, 3600);
+    if (r.error) { lastErr = r.error.message; return null; }
+    return (r.data && r.data.signedUrl) || null;
+  }
   // the two payment RPCs own the status move so a customer cannot write status directly
   async function submitProof(orderId, o){
     var c = sb || await ready; if (!c) { lastErr = 'مفيش اتصال'; return null; }
@@ -855,7 +839,7 @@ window.WZDB = (function(){
   }
 
   return { sb: sb, lastError: lastError, customers: customers, createAccount: createAccount, session: session, me: me, orders: orders, createOrder: createOrder, update: update,
-           setStatus: setStatus, setPrice: setPrice, settings: settings, saveSettings: saveSettings, proof: proof, submitProof: submitProof, payCash: payCash,
+           setStatus: setStatus, setPrice: setPrice, settings: settings, saveSettings: saveSettings, proof: proof, submitProof: submitProof, payCash: payCash, uploadReceipt: uploadReceipt, receiptUrl: receiptUrl,
            couriers: couriers, favorites: favorites, addFavorite: addFavorite, removeFavorite: removeFavorite,
            pageStatus: pageStatus, mapOrder: mapOrder };
 })();
@@ -1141,11 +1125,5 @@ window.WZDB = (function(){
   });
 })();
 </script>
-      </div>
-    </div>
-  </div>
-  <p class="cap"><b>وصلي</b> — تطبيق المندوب · طلباتي</p>
-</div>
-
 </body>
 </html>
